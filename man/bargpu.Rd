@@ -9,7 +9,7 @@ bargpu(data, mapping = NULL, width = NULL, height = NULL, elementId = NULL)
 \arguments{
 \item{data}{A \code{data.frame}.}
 
-\item{mapping}{Default list of aesthetic mappings to use for chart.}
+\item{mapping}{Optional mapping of variables to use if \code{data} is a \code{data.frame}}
 
 \item{width}{Fixed width for widget (in css units). The default is
 \code{NULL}, which results in intelligent automatic sizing based on the

@@ -18,9 +18,13 @@ export(piegpu)
 export(renderChartgpu)
 export(scattergpu)
 importFrom(ggplot2,aes)
-importFrom(htmlwidgets,JS)
-importFrom(htmlwidgets,createWidget)
-importFrom(htmlwidgets,sizingPolicy)
-importFrom(rlang,as_name)
-importFrom(rlang,eval_tidy)
+importFrom(htmlwidgets,
+  JS,
+  createWidget,
+  sizingPolicy
+)
+importFrom(rlang,
+  as_name,
+  eval_tidy
+)
 importFrom(utils,modifyList)
