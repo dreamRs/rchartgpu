@@ -1,4 +1,5 @@
 const path = require('path');
+const webpack = require('webpack');
 const fs = require('fs');
 
 // defaults
@@ -35,10 +36,6 @@ if(fs.existsSync(loadersFile)){
   loaders = fs.readFileSync(loadersFile, 'utf8');
 }
 
-if(fs.existsSync(loadersFile)){
-  loaders = fs.readFileSync(loadersFile, 'utf8');
-}
-
 // parse
 loaders = JSON.parse(loaders);
 misc = JSON.parse(misc);
@@ -51,8 +48,12 @@ loaders.forEach((loader) => {
   return(loader);
 })
 
-// placeholder for plugins
+// plugins
 var plugins = [
+  // Bundle everything (including lazy-loaded modules like ChartGPU 3D) in a single file:
+  // htmlwidgets only knows about chartgpu.js, extra chunks would be missing
+  // in self-contained HTML (htmlwidgets::saveWidget(), R Markdown).
+  new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 })
 ];
 
 // define options

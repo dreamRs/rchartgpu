@@ -8,9 +8,10 @@ piegpu(
   data,
   mapping = NULL,
   name = NULL,
-  radius = c(0, "72\%"),
-  center = c("50\%", "50\%"),
+  radius = list(0, "72\%"),
+  center = list("50\%", "50\%"),
   start_angle = 90,
+  ...,
   width = NULL,
   height = NULL,
   elementId = NULL
@@ -19,15 +20,19 @@ piegpu(
 \arguments{
 \item{data}{A \code{data.frame}.}
 
-\item{mapping}{Optional mapping of variables to use if \code{data} is a \code{data.frame}}
+\item{mapping}{Aesthetics mapping created with \code{\link[=aes]{aes()}} (\code{label}, \code{value} and optionally \code{color}),
+or a list of column names. Default to first, second and third column.}
 
 \item{name}{Series name shown in the tooltip.}
 
-\item{radius}{Length-2 vector \code{c(inner, outer)}, e.g. \code{c(0, "72\%")}.}
+\item{radius}{Length-2 list \code{list(inner, outer)}, e.g. \code{list(0, "72\%")}
+(use a list to mix numbers and percentages).}
 
-\item{center}{Length-2 vector for the chart centre, e.g. \code{c("50\%", "50\%")}.}
+\item{center}{Length-2 list for the chart centre, e.g. \code{list("50\%", "50\%")}.}
 
 \item{start_angle}{Starting angle in degrees (default 90 = top).}
+
+\item{...}{Additional parameters passed to \code{\link[=chartgpu]{chartgpu()}}.}
 
 \item{width}{Fixed width for widget (in css units). The default is
 \code{NULL}, which results in intelligent automatic sizing based on the

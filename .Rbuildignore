@@ -8,8 +8,15 @@
 ^webpack\.prod\.js$
 ^webpack\.common\.js$
 ^LICENSE\.md$
+^LICENSE\.note$
 ^data-raw$
 ^examples$
 ^\.github$
 ^\.positai$
 ^\.claude$
+^bundle\.R$
+^\.DS_Store$
+^.*/\.DS_Store$
+^\.Rhistory$
+^bundle\.R$
+^.*\.patch$

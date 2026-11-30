@@ -4,12 +4,21 @@
 \alias{scattergpu}
 \title{Scatter Plot with ChartGPU}
 \usage{
-scattergpu(data, mapping = NULL, width = NULL, height = NULL, elementId = NULL)
+scattergpu(
+  data,
+  mapping = NULL,
+  ...,
+  width = NULL,
+  height = NULL,
+  elementId = NULL
+)
 }
 \arguments{
 \item{data}{A \code{data.frame}.}
 
 \item{mapping}{Default list of aesthetic mappings to use for chart.}
+
+\item{...}{Additional parameters passed to \code{\link[=chartgpu]{chartgpu()}}, e.g. options or \code{group} / \code{sync_zoom}.}
 
 \item{width}{Fixed width for widget (in css units). The default is
 \code{NULL}, which results in intelligent automatic sizing based on the
@@ -38,9 +47,11 @@ scattergpu(cars)
 scattergpu(ggplot2::mpg, aes(cty, hwy))
 
 # Color point based on variable
-scattergpu(
-  data = ggplot2::diamonds,
-  mapping = aes(x = carat, y = price, color = clarity)
-) |>
-  chartgpu_theme_light(palette = scales::viridis_pal(option = "viridis")(8))
+if (requireNamespace("scales", quietly = TRUE)) {
+  scattergpu(
+    data = ggplot2::diamonds,
+    mapping = aes(x = carat, y = price, color = clarity)
+  ) |>
+    chartgpu_theme_light(palette = scales::viridis_pal(option = "viridis")(8))
+}
 }

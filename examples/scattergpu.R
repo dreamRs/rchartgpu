@@ -6,8 +6,10 @@ scattergpu(cars)
 scattergpu(ggplot2::mpg, aes(cty, hwy))
 
 # Color point based on variable
-scattergpu(
-  data = ggplot2::diamonds,
-  mapping = aes(x = carat, y = price, color = clarity)
-) |>
-  chartgpu_theme_light(palette = scales::viridis_pal(option = "viridis")(8))
+if (requireNamespace("scales", quietly = TRUE)) {
+  scattergpu(
+    data = ggplot2::diamonds,
+    mapping = aes(x = carat, y = price, color = clarity)
+  ) |>
+    chartgpu_theme_light(palette = scales::viridis_pal(option = "viridis")(8))
+}

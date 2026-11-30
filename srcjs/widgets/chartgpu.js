@@ -1,41 +1,82 @@
 import "widgets";
 import { ChartGPU, connectCharts } from "chartgpu";
 
-const _registry = {};
+// groupId -> { charts: Map(elementId -> Promise<ChartGPUInstance>), disconnect: function | null }
+const groups = {};
+
+function syncGroup(groupId, syncZoom) {
+  const group = groups[groupId];
+  Promise.allSettled([...group.charts.values()]).then((results) => {
+    const instances = results
+      .filter((r) => r.status === "fulfilled" && !r.value.disposed)
+      .map((r) => r.value);
+    // remove previous connection before connecting again (avoid duplicated listeners)
+    if (group.disconnect) {
+      group.disconnect();
+      group.disconnect = null;
+    }
+    if (instances.length > 1) {
+      group.disconnect = connectCharts(instances, { syncZoom: syncZoom });
+    }
+  });
+}
+
+function showError(el, err) {
+  el.innerHTML = "";
+  const msg = document.createElement("pre");
+  msg.className = "chartgpu-error";
+  msg.style.cssText =
+    "margin:0;padding:1em;color:#b00020;white-space:pre-wrap;font-size:0.85em;";
+  msg.textContent = err && err.message ? err.message : String(err);
+  el.appendChild(msg);
+}
 
 HTMLWidgets.widget({
   name: "chartgpu",
   type: "output",
-  factory: function(el, width, height) {
+  factory: function (el, width, height) {
     let chart = null;
+    let groupId = null;
+
     return {
-      renderValue: function(x) {
-        var options = x.options;
-        var groupId  = x.syncGroup || null;
-        var syncZoom = x.syncZoom  || false;
-        const container = document.getElementById(el.id);
+      renderValue: function (x) {
+        const options = x.options;
 
         if (chart === null) {
-          chart = ChartGPU.create(container, options);
-
-          if (groupId) {
-            if (!_registry[groupId]) _registry[groupId] = [];
-            _registry[groupId].push(chart);
-
-            Promise.all(_registry[groupId]).then(function(instances) {
-              connectCharts(instances, { syncZoom: syncZoom });
-            });
-          }
-        } else {
-          chart.then(function(instance) {
-            instance.setOption(options);
+          chart = ChartGPU.create(el, options);
+          chart.catch((err) => {
+            console.error(err);
+            showError(el, err);
+            chart = null;
           });
+        } else {
+          chart.then((instance) => instance.setOption(options));
+        }
+
+        // group may have changed between two renders (e.g. in Shiny)
+        const newGroupId = x.syncGroup || null;
+        if (groupId && groupId !== newGroupId && groups[groupId]) {
+          groups[groupId].charts.delete(el.id);
+          syncGroup(groupId, false);
+        }
+        groupId = newGroupId;
+        if (groupId && chart !== null) {
+          if (!groups[groupId]) {
+            groups[groupId] = { charts: new Map(), disconnect: null };
+          }
+          groups[groupId].charts.set(el.id, chart);
+          syncGroup(groupId, !!x.syncZoom);
         }
       },
-      resize: function(width, height) {
+
+      resize: function (width, height) {
         if (chart) {
-          chart.then(function(instance) { instance.resize(); });
+          chart.then((instance) => instance.resize());
         }
+      },
+
+      getChart: function () {
+        return chart;
       }
     };
   }

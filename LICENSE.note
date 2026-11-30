@@ -1,0 +1,7 @@
+The rchartgpu package as a whole is distributed under MIT License (see LICENSE).
+
+The rchartgpu package includes other open source software components,
+bundled in inst/htmlwidgets/chartgpu.js:
+
+- ChartGPU (https://github.com/ChartGPU/ChartGPU), MIT License,
+  Copyright (c) 2026 ChartGPU.

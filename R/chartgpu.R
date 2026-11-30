@@ -21,15 +21,13 @@
 chartgpu <- function(data = NULL, mapping = NULL, type = NULL, ..., group = NULL, sync_zoom = FALSE, width = NULL, height = NULL, elementId = NULL) {
 
   if (inherits(data, "data.frame")) {
+    data <- as.data.frame(data) # data.table / tibble
     x <- list(
       options = list(...)
     )
-    x$options$series <- c(
-      x$options$series,
-      make_serie(data, mapping = mapping, type = type)
-    )
-    x$series_names <- colnames(data)[-1]
-    if (inherits(data[[1]][1], c("Date", "POSIXct")) && is.null(x$options$xAxis$type)) {
+    series <- make_serie(data, mapping = mapping, type = type)
+    x$options$series <- c(x$options$series, series)
+    if (is_time(get_x(data, mapping)) && is.null(x$options$xAxis$type)) {
       x$options$xAxis$type <- "time"
     }
   } else {
@@ -37,7 +35,10 @@ chartgpu <- function(data = NULL, mapping = NULL, type = NULL, ..., group = NULL
       options = c(data, list(...))
     )
   }
-  
+  x$series_names <- get_series_names(x$options$series)
+  if (length(x$options) < 1)
+    x$options <- structure(list(), names = character(0)) # serialized as {} instead of []
+
   if (!is.null(group)) {
     x$syncGroup <- group
     x$syncZoom  <- isTRUE(sync_zoom)

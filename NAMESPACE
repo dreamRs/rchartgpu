@@ -24,7 +24,7 @@ importFrom(htmlwidgets,
   sizingPolicy
 )
 importFrom(rlang,
-  as_name,
+  "%||%",
+  as_label,
   eval_tidy
 )
-importFrom(utils,modifyList)

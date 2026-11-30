@@ -9,11 +9,13 @@
 #'
 #' @example examples/chartgpu_options.R
 chartgpu_options <- function(chart, ...) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
-  chart$x$options <- modifyList(
+  check_chart(chart)
+  chart$x$options <- merge_options(
     x = chart$x$options,
     val = dropNulls(list(...))
   )
+  if (!is.null(chart$x$options$series))
+    chart$x$series_names <- get_series_names(chart$x$options$series)
   return(chart)
 }
 
@@ -29,28 +31,30 @@ chartgpu_options <- function(chart, ...) {
 #' @returns A [chartgpu()] `htmlwidget` object.
 #' @export
 #'
-#' @importFrom utils modifyList
 #'
 #' @example examples/chartgpu_serie.R
 chartgpu_serie <- function(chart, name, label = NULL, color = NULL, ...) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
+  check_chart(chart)
   stopifnot("`name` must be of length 1" = length(name) == 1)
   serie <- dropNulls(list(name = label, color = color, ...))
-  if (!is.null(serie$data))
-    serie$data <- parse_data(unname(serie$data))
+  if (is.data.frame(serie$data) || is.matrix(serie$data))
+    serie$data <- parse_data(serie$data)
   idx <- which(chart$x$series_names == name)
-  if (!is.null(serie$data) & length(idx) < 1) {
-    if (is.null(serie$type))
-      serie$type <- "line"
-    idx <- length(chart$x$series_names) + 1
-    chart$x$series_names <- c(chart$x$series_names, name)
-    chart$x$options$series[[idx]] <- list()
+  if (length(idx) < 1) {
+    if (is.null(serie$data))
+      stop(sprintf("Series '%s' not found, use `data` argument to create a new one.", name), call. = FALSE)
+    serie$name <- serie$name %||% name
+    serie$type <- serie$type %||% "line"
+    idx <- length(chart$x$options$series) + 1
+    chart$x$series_names[idx] <- name
+    chart$x$options$series[[idx]] <- serie
+  } else {
+    stopifnot("Several series match `name`" = length(idx) == 1)
+    chart$x$options$series[[idx]] <- merge_options(
+      x = chart$x$options$series[[idx]],
+      val = serie
+    )
   }
-  stopifnot("Serie not found!" = length(idx) == 1)
-  chart$x$options$series[[idx]] <- modifyList(
-    x = chart$x$options$series[[idx]],
-    val = serie
-  )
   return(chart)
 }
 
@@ -68,9 +72,12 @@ chartgpu_serie <- function(chart, name, label = NULL, color = NULL, ...) {
 #'
 #' @example examples/chartgpu_theme.R
 chartgpu_theme <- function(chart, palette = NULL, ...) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
-  chart$x$options$theme <- list(...)
-  chart$x$options$palette <- list1(palette)
+  check_chart(chart)
+  theme <- list(...)
+  if (length(theme) > 0)
+    chart$x$options$theme <- theme
+  if (!is.null(palette))
+    chart$x$options$palette <- list1(palette)
   return(chart)
 }
 
@@ -78,9 +85,10 @@ chartgpu_theme <- function(chart, palette = NULL, ...) {
 #'
 #' @rdname chartgpu-theme
 chartgpu_theme_light <- function(chart, palette = NULL) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
+  check_chart(chart)
   chart$x$options$theme <- "light"
-  chart$x$options$palette <- list1(palette)
+  if (!is.null(palette))
+    chart$x$options$palette <- list1(palette)
   return(chart)
 }
 
@@ -88,9 +96,10 @@ chartgpu_theme_light <- function(chart, palette = NULL) {
 #'
 #' @rdname chartgpu-theme
 chartgpu_theme_dark <- function(chart, palette = NULL) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
+  check_chart(chart)
   chart$x$options$theme <- "dark"
-  chart$x$options$palette <- list1(palette)
+  if (!is.null(palette))
+    chart$x$options$palette <- list1(palette)
   return(chart)
 }
 
@@ -111,16 +120,21 @@ chartgpu_theme_dark <- function(chart, palette = NULL) {
 #'
 #' @example examples/chartgpu_zoom.R
 chartgpu_zoom <- function(chart, type = c("inside", "slider"), ...) {
+  check_chart(chart)
   type <- match.arg(type, several.ok = TRUE)
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
   dataZoom <- chart$x$options$dataZoom
   for (type_i in type) {
     if (length(dataZoom) < 1) {
       dataZoom <- list(list(type = type_i, ...))
     } else {
-      types <- vapply(X = dataZoom, FUN = `[[`, FUN.VALUE = character(1), "type")
+      types <- vapply(
+        X = dataZoom,
+        FUN = function(z) as.character(z$type %||% NA_character_),
+        FUN.VALUE = character(1)
+      )
       idx <- which(types == type_i)
-      if (length(idx) == 1) {
+      if (length(idx) >= 1) {
+        idx <- idx[1]
         dataZoom[[idx]] <- list(type = type_i, ...)
       } else {
         dataZoom <- c(
@@ -150,9 +164,9 @@ chartgpu_zoom <- function(chart, type = c("inside", "slider"), ...) {
 #'
 #' @example examples/chartgpu_axis_x.R
 chartgpu_axis_x <- function(chart, ...) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
-  chart$x$options$xAxis <- modifyList(
-    x = chart$x$options$xAxis %||% list(),
+  check_chart(chart)
+  chart$x$options$xAxis <- merge_options(
+    x = chart$x$options$xAxis,
     val = dropNulls(list(...))
   )
   return(chart)
@@ -170,9 +184,9 @@ chartgpu_axis_x <- function(chart, ...) {
 #'
 #' @example examples/chartgpu_axis_y.R
 chartgpu_axis_y <- function(chart, ...) {
-  stopifnot("`chart` must have been created with `chartgpu()`" = inherits(chart, "chartgpu"))
-  chart$x$options$yAxis <- modifyList(
-    x = chart$x$options$yAxis %||% list(),
+  check_chart(chart)
+  chart$x$options$yAxis <- merge_options(
+    x = chart$x$options$yAxis,
     val = dropNulls(list(...))
   )
   return(chart)

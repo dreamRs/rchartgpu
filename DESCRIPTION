@@ -1,11 +1,16 @@
 Package: rchartgpu
 Title: Create Interactive Charts with 'JavaScript' 'ChartGPU' Library
-Version: 0.0.1.9000
+Version: 0.0.1.9100
 Authors@R: c(
   person("Victor", "Perrier", email = "victor.perrier@dreamrs.fr", role = c("aut", "cre")),
   person("Fanny", "Meyer", role = "aut"))
-Description: ChartGPU is a TypeScript charting library built on WebGPU for smooth, interactive rendering—especially when you have lots of data..
+Description: Htmlwidget for 'ChartGPU', a 'TypeScript' charting library built on 'WebGPU'
+    for smooth, interactive rendering, especially when you have lots of data.
+    Create line, area, scatter, bar and pie charts from R, in the 'RStudio' viewer,
+    'R Markdown' documents and 'Shiny' applications.
 License: MIT + file LICENSE
+URL: https://github.com/dreamRs/rchartgpu
+BugReports: https://github.com/dreamRs/rchartgpu/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: 
@@ -13,6 +18,9 @@ Imports:
     ggplot2,
     rlang
 Suggests: 
+    data.table,
     scales,
-    shiny
+    shiny,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
