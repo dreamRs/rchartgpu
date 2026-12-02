@@ -1,0 +1,178 @@
+---
+title: "Get started with rchartgpu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with rchartgpu}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(rchartgpu)
+```
+
+**rchartgpu** is an [htmlwidget](https://www.htmlwidgets.org/) for [ChartGPU](https://github.com/ChartGPU/ChartGPU),
+a JavaScript charting library that renders with **WebGPU**. Because drawing happens on the GPU, charts stay smooth and interactive
+(zoom, pan, tooltips) even with hundreds of thousands or millions of points.
+
+Charts can be used in the RStudio viewer, in R Markdown / Quarto documents and in Shiny applications.
+
+> **Browser support:** WebGPU is required to display the charts. It is available in recent versions of Chrome, Edge and Safari.
+> If WebGPU is not available, an error message is displayed instead of the chart.
+
+
+## Your first chart
+
+The simplest way to use `chartgpu()` is to pass it a `data.frame`: the first column is used for the x-axis and each other column becomes a series.
+Dates and date-times are detected automatically and a time axis is used.
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "psavert", "uempmed")])
+```
+
+Use the `type` argument to choose another kind of chart (`"line"` by default, `"area"`, `"scatter"`, `"bar"`).
+
+
+## Selecting variables with `aes()`
+
+As in ggplot2, you can describe which variables to use with `aes()`. Mapping a variable to `color` creates one series per group:
+
+```{r}
+scattergpu(ggplot2::mpg, aes(x = displ, y = hwy, color = drv))
+```
+
+
+## Other chart types
+
+Shortcut functions exist for the most common types:
+
+* `scattergpu()` for scatter plots,
+* `bargpu()` for bar charts,
+* `piegpu()` and `donutgpu()` for pie and donut charts.
+
+```{r}
+unemploy <- subset(
+  ggplot2::economics,
+  date >= as.Date("2010-01-01"),
+  select = c(date, unemploy)
+)
+bargpu(unemploy)
+```
+
+```{r}
+energy <- data.frame(
+  source = c("Nuclear", "Hydro", "Wind", "Solar", "Gas", "Other"),
+  share = c(65, 12, 9, 5, 6, 3)
+)
+donutgpu(energy, aes(label = source, value = share), name = "Electricity mix")
+```
+
+
+## Customizing charts
+
+Charts are modified by piping them into `chartgpu_*()` functions:
+
+| Function | Purpose |
+|---|---|
+| `chartgpu_serie()` | label, color, type or data of a series |
+| `chartgpu_axis_x()`, `chartgpu_axis_y()` | axis name, limits, tick labels |
+| `chartgpu_theme_light()`, `chartgpu_theme_dark()`, `chartgpu_theme()` | built-in or custom theme, color palette |
+| `chartgpu_zoom()` | zoom with the mouse wheel and/or a slider |
+| `chartgpu_options()` | any other [ChartGPU option](https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md) |
+
+```{r}
+chartgpu(ggplot2::economics, aes(date, psavert)) |>
+  chartgpu_serie("psavert", label = "Personal savings rate", color = "#1b9e77") |>
+  chartgpu_axis_y(name = "%") |>
+  chartgpu_theme_light() |>
+  chartgpu_zoom() |>
+  chartgpu_options(tooltip = list(trigger = "axis"))
+```
+
+JavaScript functions can be passed with `JS()`, for example to format tick labels:
+
+```{r}
+chartgpu(ggplot2::economics, aes(date, psavert)) |>
+  chartgpu_axis_y(tickFormatter = JS("(v) => `${v}%`"))
+```
+
+
+## Lots of data
+
+This is where ChartGPU shines: the same code works with a few hundred points or with millions.
+Zoom in with the mouse wheel to explore details.
+
+```{r, eval = FALSE}
+n <- 1e6
+big <- data.frame(
+  x = seq_len(n),
+  y = cumsum(rnorm(n))
+)
+chartgpu(big) |>
+  chartgpu_zoom()
+```
+
+*(Not run here to keep this vignette light: each chart embeds its data in the page.)*
+
+
+## Synchronizing charts
+
+Charts sharing the same `group` have a synchronized crosshair, and with `sync_zoom = TRUE` zooming one chart zooms the others:
+
+```{r}
+chartgpu(
+  ggplot2::economics[, c("date", "psavert")],
+  group = "economics", sync_zoom = TRUE,
+  height = "250px"
+) |>
+  chartgpu_zoom()
+```
+
+```{r}
+chartgpu(
+  ggplot2::economics[, c("date", "uempmed")],
+  group = "economics", sync_zoom = TRUE,
+  height = "250px"
+) |>
+  chartgpu_zoom()
+```
+
+
+## Shiny
+
+Use `chartgpuOutput()` in the UI and `renderChartgpu()` in the server.
+When a chart is re-rendered, it is updated in place rather than re-created.
+
+```{r, eval = FALSE}
+library(shiny)
+library(rchartgpu)
+
+ui <- fluidPage(
+  selectInput("variable", "Variable:", choices = names(ggplot2::economics)[-1]),
+  chartgpuOutput("chart", height = "400px")
+)
+
+server <- function(input, output, session) {
+  output$chart <- renderChartgpu({
+    chartgpu(ggplot2::economics[, c("date", input$variable)]) |>
+      chartgpu_theme_light()
+  })
+}
+
+shinyApp(ui, server)
+```
+
+
+## Going further
+
+* Each function's help page contains more examples, e.g. `?chartgpu` or `?chartgpu_serie`.
+* The [ChartGPU documentation](https://github.com/ChartGPU/ChartGPU/tree/main/docs) lists all available options,
+  which can be passed through `chartgpu_options()` or directly to `chartgpu()` as a list.
+* See [ChartGPU examples](https://chartgpu.github.io/ChartGPU/examples/) for what's possible.

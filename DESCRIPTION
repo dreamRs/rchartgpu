@@ -19,8 +19,11 @@ Imports:
     rlang
 Suggests: 
     data.table,
+    knitr,
+    rmarkdown,
     scales,
     shiny,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1
