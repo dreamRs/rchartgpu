@@ -287,17 +287,24 @@ chartgpu(temperature) |>
 
 The legend lists series with their `label` (or their name). Clicking on an item hides or shows the corresponding series.
 
-By default the legend is displayed in the top right corner. Its position (`"top"`, `"bottom"`, `"left"` or `"right"`)
-is set with the `legend` option. The legend is drawn over the chart, so leave some space for it with `grid`
-when it is placed at the top or at the bottom:
+By default the legend is displayed in the top right corner, over the chart.
+Use `chartgpu_legend()` to place it at the `"top"`, `"bottom"`, `"left"` or `"right"` of the chart:
+space is reserved for it around the plot area, so that it does not hide axis labels or data.
 
 ```{r}
 chartgpu(production) |>
-  chartgpu_options(
-    legend = list(position = "bottom"),
-    grid = list(bottom = 70)
-  )
+  chartgpu_legend(position = "bottom")
 ```
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "psavert", "uempmed")]) |>
+  chartgpu_serie("psavert", label = "Personal savings rate") |>
+  chartgpu_serie("uempmed", label = "Unemployment duration") |>
+  chartgpu_legend(position = "left")
+```
+
+The reserved space is estimated from the length of the labels, use `space` to set it (in pixels),
+or `reserve_space = FALSE` to draw the legend over the chart.
 
 Use `show = FALSE` to remove the legend. Legend colors follow the colors of the series, set them with `chartgpu_serie()`
 or for all series at once with a palette:
@@ -309,7 +316,7 @@ chartgpu(production) |>
 
 ```{r}
 chartgpu(production) |>
-  chartgpu_options(legend = list(show = FALSE))
+  chartgpu_legend(show = FALSE)
 ```
 
 
@@ -436,10 +443,8 @@ bargpu(
   group = "panels", sync_zoom = TRUE, height = "180px"
 ) |>
   chartgpu_zoom(start = 70, end = 100) |>
-  chartgpu_options(
-    legend = list(show = FALSE),
-    grid = list(left = 60, right = 20, top = 10, bottom = 30)
-  )
+  chartgpu_legend(show = FALSE) |>
+  chartgpu_options(grid = list(left = 60, right = 20, top = 10, bottom = 30))
 ```
 
 Using the same `left` and `right` margins in `grid` keeps the plot areas of both charts aligned.

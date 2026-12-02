@@ -1,5 +1,6 @@
 # rchartgpu 0.1.0
 
+* New function `chartgpu_legend()` to set the position of the legend and reserve space for it around the plot area.
 * New vignettes: "Get started with rchartgpu" and "Line charts and time series".
 * `chartgpu_axis_x()`: `min` and `max` accept `Date` and `POSIXct` values.
 * Updated ChartGPU JavaScript library to 0.4.0 (https://github.com/ChartGPU/ChartGPU/releases/tag/v0.4.0)

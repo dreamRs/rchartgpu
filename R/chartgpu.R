@@ -53,6 +53,7 @@ chartgpu <- function(data = NULL, mapping = NULL, type = NULL, ..., group = NULL
     height = height,
     package = "rchartgpu",
     elementId = elementId,
+    preRenderHook = legend_layout,
     sizingPolicy = sizingPolicy(
       defaultWidth = "100%",
       defaultHeight = "100%",

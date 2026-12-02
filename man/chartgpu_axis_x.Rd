@@ -9,7 +9,7 @@ chartgpu_axis_x(chart, ...)
 \arguments{
 \item{chart}{A chart created with \code{\link[=chartgpu]{chartgpu()}}.}
 
-\item{...}{Options for x-axis,
+\item{...}{Options for x-axis, \code{min} and \code{max} can be \code{Date} or \code{POSIXct} values,
 see \url{https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md#axis-configuration}.}
 }
 \value{

@@ -123,3 +123,35 @@ test_that("chartgpu_axis_x() converts dates", {
   expect_identical(chart$x$options$xAxis$max, as.numeric(as.POSIXct("2010-01-01", tz = "UTC")) * 1000)
   expect_identical(chart$x$options$xAxis$name, "Date")
 })
+
+test_that("chartgpu_legend()", {
+  data <- ggplot2::economics[, c("date", "psavert", "uempmed")]
+  render <- function(chart) chart$preRenderHook(chart)
+
+  chart <- chartgpu(data) |> chartgpu_legend(position = "bottom")
+  expect_identical(chart$x$options$legend, list(show = TRUE, position = "bottom"))
+  rendered <- render(chart)
+  expect_equal(rendered$x$options$grid$bottom, 40 + 35)
+  expect_null(rendered$x$legend_space)
+
+  # space added to user margin, labels set after chartgpu_legend() are used
+  chart <- chartgpu(data) |>
+    chartgpu_options(grid = list(left = 80)) |>
+    chartgpu_legend(position = "left") |>
+    chartgpu_serie("psavert", label = "A longer label for psavert")
+  expect_equal(render(chart)$x$options$grid$left, 80 + ceiling(36 + 6 * 26 + 8))
+
+  # explicit space, no space, hidden legend
+  expect_equal(render(chartgpu_legend(chartgpu(data), position = "top", space = 50))$x$options$grid$top, 90)
+  expect_null(render(chartgpu_legend(chartgpu(data), position = "top", reserve_space = FALSE))$x$options$grid)
+  hidden <- chartgpu_legend(chartgpu(data), show = FALSE)
+  expect_false(hidden$x$options$legend$show)
+  expect_null(render(hidden)$x$options$grid)
+
+  # pie: slice names are used
+  pie <- piegpu(data.frame(l = c("a", "a very long slice name"), v = 1:2)) |>
+    chartgpu_legend(position = "right")
+  expect_equal(render(pie)$x$options$grid$right, 20 + ceiling(36 + 6 * 22 + 8))
+
+  expect_error(chartgpu_legend(chartgpu(data), position = "middle"))
+})

@@ -83,6 +83,7 @@ Charts are modified by piping them into `chartgpu_*()` functions:
 |---|---|
 | `chartgpu_serie()` | label, color, type or data of a series |
 | `chartgpu_axis_x()`, `chartgpu_axis_y()` | axis name, limits, tick labels |
+| `chartgpu_legend()` | position of the legend, or hide it |
 | `chartgpu_theme_light()`, `chartgpu_theme_dark()`, `chartgpu_theme()` | built-in or custom theme, color palette |
 | `chartgpu_zoom()` | zoom with the mouse wheel and/or a slider |
 | `chartgpu_options()` | any other [ChartGPU option](https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md) |
