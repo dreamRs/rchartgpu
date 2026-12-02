@@ -115,3 +115,11 @@ test_that("JSON output", {
   json <- as.character(htmlwidgets:::toJSON(chartgpu()))
   expect_match(json, '"options":{}', fixed = TRUE)
 })
+
+test_that("chartgpu_axis_x() converts dates", {
+  chart <- chartgpu(ggplot2::economics[, c("date", "psavert")]) |>
+    chartgpu_axis_x(min = as.Date("2000-01-01"), max = as.POSIXct("2010-01-01", tz = "UTC"), name = "Date")
+  expect_identical(chart$x$options$xAxis$min, as.numeric(as.Date("2000-01-01")) * 86400000)
+  expect_identical(chart$x$options$xAxis$max, as.numeric(as.POSIXct("2010-01-01", tz = "UTC")) * 1000)
+  expect_identical(chart$x$options$xAxis$name, "Date")
+})

@@ -1,5 +1,7 @@
 # rchartgpu 0.1.0
 
+* New vignettes: "Get started with rchartgpu" and "Line charts and time series".
+* `chartgpu_axis_x()`: `min` and `max` accept `Date` and `POSIXct` values.
 * Updated ChartGPU JavaScript library to 0.4.0 (https://github.com/ChartGPU/ChartGPU/releases/tag/v0.4.0)
 * `chartgpu_serie()` now works on charts created with a `mapping`, and `data` replaces existing series data.
 * `chartgpu_options()` can now replace unnamed options such as `series` or `dataZoom`.

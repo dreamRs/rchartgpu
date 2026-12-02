@@ -156,7 +156,7 @@ chartgpu_zoom <- function(chart, type = c("inside", "slider"), ...) {
 #' X-Axis Options
 #'
 #' @param chart A chart created with [chartgpu()].
-#' @param ... Options for x-axis,
+#' @param ... Options for x-axis, `min` and `max` can be `Date` or `POSIXct` values,
 #'  see [https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md#axis-configuration](https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md#axis-configuration).
 #'
 #' @returns A [chartgpu()] `htmlwidget` object.
@@ -165,9 +165,13 @@ chartgpu_zoom <- function(chart, type = c("inside", "slider"), ...) {
 #' @example examples/chartgpu_axis_x.R
 chartgpu_axis_x <- function(chart, ...) {
   check_chart(chart)
+  args <- dropNulls(list(...))
+  # dates / date-times are converted to milliseconds, as expected by ChartGPU
+  for (nm in intersect(c("min", "max"), names(args)))
+    args[[nm]] <- to_js_time(args[[nm]])
   chart$x$options$xAxis <- merge_options(
     x = chart$x$options$xAxis,
-    val = dropNulls(list(...))
+    val = args
   )
   return(chart)
 }

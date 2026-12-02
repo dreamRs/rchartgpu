@@ -1,0 +1,448 @@
+---
+title: "Line charts and time series"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Line charts and time series}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(rchartgpu)
+```
+
+This vignette shows how to build and customize line charts, with a focus on time series:
+series options, axes, legend, zoom, sub-charts and synchronization between charts.
+
+Most functions used here are thin wrappers around [ChartGPU options](https://github.com/ChartGPU/ChartGPU/blob/main/docs/api/options.md):
+named arguments are passed as is to the JavaScript library, so any option documented there can be used.
+
+
+## Example data
+
+Besides datasets from ggplot2, we use two simulated datasets: a daily electricity production by source over one year,
+and an hourly temperature over one month.
+
+```{r data}
+set.seed(42)
+
+days <- seq(as.Date("2025-01-01"), as.Date("2025-12-31"), by = "day")
+season <- cos(2 * pi * seq_along(days) / 365)
+production <- data.frame(
+  date = days,
+  nuclear = round(900 + 100 * season + rnorm(length(days), sd = 20)),
+  wind = round(pmax(0, 250 + 120 * season + rnorm(length(days), sd = 40))),
+  solar = round(pmax(0, 120 - 90 * season + rnorm(length(days), sd = 20)))
+)
+
+hours <- seq(as.POSIXct("2025-06-01", tz = "UTC"), by = "hour", length.out = 24 * 30)
+temperature <- data.frame(
+  time = hours,
+  temperature = round(
+    20 + 6 * sin(2 * pi * (seq_along(hours) - 9) / 24) + cumsum(rnorm(length(hours), sd = 0.3)),
+    digits = 1
+  )
+)
+```
+
+
+## Time series data
+
+### Wide and long formats
+
+With a `data.frame` in wide format, the first column is used for the x-axis and each other column becomes a series.
+When the x variable is a `Date` or a `POSIXct`, a time axis is used automatically:
+
+```{r}
+chartgpu(production)
+```
+
+With data in long format, map a grouping variable to `color` to create one series per group:
+
+```{r}
+chartgpu(
+  ggplot2::economics_long,
+  aes(x = date, y = value01, color = variable)
+)
+```
+
+Date-times work the same way. Under the hood, dates are sent to the browser as milliseconds since 1970-01-01 UTC,
+and labels are formatted in the time zone of the browser (see [X-axis](#x-axis) to control formatting).
+
+```{r}
+chartgpu(temperature)
+```
+
+### Missing values
+
+Missing values (`NA`) create gaps in the line. Use `connectNulls = TRUE` to draw a line through the gaps instead:
+
+```{r}
+ozone <- data.frame(
+  date = as.Date(sprintf("1973-%02d-%02d", airquality$Month, airquality$Day)),
+  ozone = airquality$Ozone
+)
+chartgpu(ozone)
+```
+
+```{r}
+chartgpu(ozone) |>
+  chartgpu_serie("ozone", connectNulls = TRUE)
+```
+
+
+## Series options
+
+Series are customized with `chartgpu_serie()`: the `name` argument is the name of the variable
+(or the group when using `color` in `aes()`), and other arguments set the options of that series.
+
+| Option | Description |
+|---|---|
+| `label` | name displayed in the legend and tooltip |
+| `color` | color of the series (hexadecimal code) |
+| `lineStyle` | `list(width, opacity)` of the line |
+| `areaStyle` | `list(opacity, color)`: fill the area under the line |
+| `step` | `TRUE`, `"before"`, `"middle"` or `"after"`: draw a step line |
+| `connectNulls` | connect points across missing values |
+| `stack` | stack id, to stack areas of several series |
+| `visible` | `FALSE` to hide the series (it can be shown again by clicking the legend) |
+| `yAxis` | id of the y-axis to use (see [secondary axis](#secondary-axis)) |
+| `sampling`, `samplingThreshold` | downsampling strategy for very large series |
+| `type` | change the type of the series, e.g. `"area"` or `"bar"` |
+
+### Labels, colors and line style
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "psavert", "uempmed")]) |>
+  chartgpu_serie(
+    name = "psavert",
+    label = "Personal savings rate",
+    color = "#2a9d8f",
+    lineStyle = list(width = 3)
+  ) |>
+  chartgpu_serie(
+    name = "uempmed",
+    label = "Median duration of unemployment",
+    color = "#e76f51",
+    lineStyle = list(width = 1, opacity = 0.6)
+  )
+```
+
+### Area and step lines
+
+`areaStyle` fills the area under the line, and `step` connects points with stairs instead of diagonals
+(here missing values are removed and sampling is disabled so that each step is drawn exactly):
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "unemploy")]) |>
+  chartgpu_serie("unemploy", areaStyle = list(opacity = 0.3))
+```
+
+```{r}
+chartgpu(na.omit(ozone[ozone$date >= as.Date("1973-07-01"), ])) |>
+  chartgpu_serie("ozone", step = TRUE, sampling = "none")
+```
+
+### Stacked areas
+
+Series with an `areaStyle` and the same `stack` id are stacked (in the order of the series):
+
+```{r}
+chartgpu(production) |>
+  chartgpu_serie("nuclear", areaStyle = list(opacity = 0.6), stack = "total") |>
+  chartgpu_serie("wind", areaStyle = list(opacity = 0.6), stack = "total") |>
+  chartgpu_serie("solar", areaStyle = list(opacity = 0.6), stack = "total")
+```
+
+### Hidden series
+
+A series with `visible = FALSE` is not drawn at first, click on its name in the legend to display it:
+
+```{r}
+chartgpu(production) |>
+  chartgpu_serie("nuclear", visible = FALSE)
+```
+
+### Large series
+
+ChartGPU can display millions of points. For very large series, sampling can be used to reduce the number
+of points drawn while preserving the shape of the series (`"lttb"`), or keeping extreme values (`"min"`, `"max"`):
+
+```{r, eval = FALSE}
+n <- 5e6
+big <- data.frame(
+  time = as.POSIXct("2025-01-01", tz = "UTC") + seq_len(n),
+  value = cumsum(rnorm(n))
+)
+chartgpu(big) |>
+  chartgpu_serie("value", sampling = "lttb", samplingThreshold = 10000) |>
+  chartgpu_zoom()
+```
+
+
+## X-axis
+
+`chartgpu_axis_x()` sets options of the x-axis: its `name`, its range with `min` and `max`
+(dates and date-times can be used directly), and the format of tick labels with `tickFormatter`.
+
+`tickFormatter` is a JavaScript function, created with `JS()`, receiving the value of the tick.
+For a time axis, this value is a number of milliseconds, which can be converted to a JavaScript `Date` and formatted
+with [`toLocaleDateString()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/toLocaleDateString):
+
+```{r}
+chartgpu(production) |>
+  chartgpu_axis_x(
+    name = "Date",
+    min = as.Date("2025-04-01"),
+    max = as.Date("2025-09-30"),
+    tickFormatter = JS(
+      "(ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })"
+    )
+  )
+```
+
+Use the `timeZone` option to display date-times in a specific time zone, rather than the one of the browser,
+and `tickCount` to control the number of ticks:
+
+```{r}
+chartgpu(temperature) |>
+  chartgpu_axis_x(
+    tickCount = 6,
+    tickFormatter = JS(
+      "(ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })"
+    )
+  )
+```
+
+
+## Y-axis
+
+`chartgpu_axis_y()` works the same way, here with a name, a fixed minimum and a custom format for tick labels:
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "unemploy")]) |>
+  chartgpu_axis_y(
+    name = "Unemployed persons",
+    min = 0,
+    tickFormatter = JS("(v) => `${(v / 1000).toFixed(0)}M`")
+  )
+```
+
+Use `type = "log"` for a logarithmic scale:
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "pce")]) |>
+  chartgpu_axis_y(
+    type = "log",
+    name = "Personal consumption expenditures",
+    tickFormatter = JS("(v) => v.toLocaleString('en-US')")
+  ) |>
+  chartgpu_options(grid = list(left = 80))
+```
+
+### Secondary axis
+
+To display series with different units, define several y-axes with the `axes` option,
+each with an `id`, and assign each series to an axis with `yAxis`.
+Leave some space on the right of the chart for the labels with `grid`:
+
+```{r}
+chartgpu(ggplot2::economics[, c("date", "unemploy", "psavert")]) |>
+  chartgpu_options(
+    axes = list(
+      y = list(
+        list(id = "left", type = "value", name = "Unemployed (thousands)"),
+        list(id = "right", type = "value", position = "right", name = "Savings rate (%)")
+      )
+    ),
+    grid = list(left = 70, right = 70)
+  ) |>
+  chartgpu_serie("unemploy", yAxis = "left") |>
+  chartgpu_serie("psavert", yAxis = "right")
+```
+
+When `axes` is used, y-axes options are set in this list rather than with `chartgpu_axis_y()`.
+
+### Grid lines and margins
+
+Grid lines are customized with the `gridLines` option, and margins around the plot area (in pixels) with `grid`:
+
+```{r}
+chartgpu(temperature) |>
+  chartgpu_options(
+    gridLines = list(vertical = FALSE, opacity = 0.5),
+    grid = list(left = 40, right = 10, top = 20, bottom = 30)
+  )
+```
+
+
+## Legend
+
+The legend lists series with their `label` (or their name). Clicking on an item hides or shows the corresponding series.
+
+By default the legend is displayed in the top right corner. Its position (`"top"`, `"bottom"`, `"left"` or `"right"`)
+is set with the `legend` option. The legend is drawn over the chart, so leave some space for it with `grid`
+when it is placed at the top or at the bottom:
+
+```{r}
+chartgpu(production) |>
+  chartgpu_options(
+    legend = list(position = "bottom"),
+    grid = list(bottom = 70)
+  )
+```
+
+Use `show = FALSE` to remove the legend. Legend colors follow the colors of the series, set them with `chartgpu_serie()`
+or for all series at once with a palette:
+
+```{r}
+chartgpu(production) |>
+  chartgpu_theme_light(palette = c("#264653", "#2a9d8f", "#e9c46a"))
+```
+
+```{r}
+chartgpu(production) |>
+  chartgpu_options(legend = list(show = FALSE))
+```
+
+
+## Tooltip
+
+With `trigger = "axis"`, the tooltip displays the values of all series for the date under the mouse.
+A custom `formatter` can be used to format dates and values, it receives an array with one element per series:
+
+```{r}
+chartgpu(production) |>
+  chartgpu_options(
+    tooltip = list(
+      trigger = "axis",
+      formatter = JS(
+        "(params) => {
+          const date = new Date(params[0].value[0]).toLocaleDateString('en-GB');
+          const rows = params.map(
+            (p) => `<span style='color:${p.color}'>&#9679;</span> ${p.seriesName}: <b>${p.value[1]} GWh</b>`
+          );
+          return `<b>${date}</b><br>` + rows.join('<br>');
+        }"
+      )
+    )
+  )
+```
+
+
+## Zoom
+
+`chartgpu_zoom()` activates zooming on the x-axis:
+
+* `"inside"`: zoom with the mouse wheel (or pinch on touch screens) and pan by dragging the chart,
+* `"slider"`: a slider below the chart to select the range to display.
+
+Both are enabled by default. Use `start` and `end` (in percent of the full range) to set the initial range displayed:
+
+```{r}
+chartgpu(temperature) |>
+  chartgpu_zoom(start = 0, end = 25)
+```
+
+`minSpan` and `maxSpan` (also in percent) limit how far users can zoom in or out:
+
+```{r}
+chartgpu(temperature) |>
+  chartgpu_zoom(type = "slider", minSpan = 10)
+```
+
+By default, the y-axis adapts to the data visible in the zoomed range.
+Use `autoBounds = "global"` to keep the y-axis range of the full dataset:
+
+```{r}
+chartgpu(temperature) |>
+  chartgpu_zoom(start = 0, end = 25) |>
+  chartgpu_axis_y(autoBounds = "global")
+```
+
+
+## Synchronizing charts
+
+Charts with the same `group` are connected: moving the mouse over one chart displays the crosshair
+at the same date on the others.
+
+```{r}
+chartgpu(production[, c("date", "wind")], group = "production", height = "200px")
+```
+
+```{r}
+chartgpu(production[, c("date", "solar")], group = "production", height = "200px")
+```
+
+With `sync_zoom = TRUE`, zooming or panning one chart applies the same range to the others:
+
+```{r}
+chartgpu(
+  ggplot2::economics[, c("date", "psavert")],
+  group = "economics", sync_zoom = TRUE, height = "200px"
+) |>
+  chartgpu_zoom()
+```
+
+```{r}
+chartgpu(
+  ggplot2::economics[, c("date", "uempmed")],
+  group = "economics", sync_zoom = TRUE, height = "200px"
+) |>
+  chartgpu_zoom()
+```
+
+Charts can be arranged with any layout, for example side by side with htmltools:
+
+```{r}
+htmltools::div(
+  style = "display: grid; grid-template-columns: 1fr 1fr; gap: 10px;",
+  chartgpu(production[, c("date", "wind")], group = "grid", sync_zoom = TRUE, height = "250px") |>
+    chartgpu_zoom(type = "inside"),
+  chartgpu(production[, c("date", "solar")], group = "grid", sync_zoom = TRUE, height = "250px") |>
+    chartgpu_zoom(type = "inside")
+)
+```
+
+Synchronization also works in Shiny between outputs created with `chartgpuOutput()`.
+
+
+## Sub-charts
+
+Combining synchronization and zoom, a main chart can be completed by a smaller chart below it,
+for example to show a related variable on the same period. Here the slider of the sub-chart controls the range of both charts,
+and x-axis labels of the main chart are removed (a `tickFormatter` returning `null` hides labels):
+
+```{r}
+chartgpu(
+  ggplot2::economics[, c("date", "psavert")],
+  group = "panels", sync_zoom = TRUE, height = "300px"
+) |>
+  chartgpu_zoom(type = "inside", start = 70, end = 100) |>
+  chartgpu_axis_x(tickFormatter = JS("() => null")) |>
+  chartgpu_options(grid = list(left = 60, right = 20, top = 40, bottom = 10))
+```
+
+```{r}
+bargpu(
+  ggplot2::economics[, c("date", "unemploy")],
+  group = "panels", sync_zoom = TRUE, height = "180px"
+) |>
+  chartgpu_zoom(start = 70, end = 100) |>
+  chartgpu_options(
+    legend = list(show = FALSE),
+    grid = list(left = 60, right = 20, top = 10, bottom = 30)
+  )
+```
+
+Using the same `left` and `right` margins in `grid` keeps the plot areas of both charts aligned.
+
+ChartGPU does not draw a preview of the full series inside the slider. To keep an overview of the whole period
+while exploring details, display a chart without zoom next to the zoomable one.
